@@ -809,7 +809,7 @@ namespace MPFitLib
                 {
                     var lpegged = qllim[j] && x[j] <= llim[j];
                     var upegged = qulim[j] && x[j] >= ulim[j];
-                    var dwa1 = Math.Abs(wa1[j]) > MP_MACHEP0;
+                    var dwa1 = Math.Abs(wa1[j]) > MP_DWARF;
 
                     if (lpegged && wa1[j] < 0) wa1[j] = 0;
                     if (upegged && wa1[j] > 0) wa1[j] = 0;
@@ -835,8 +835,11 @@ namespace MPFitLib
                      */
                     double sgnu = ulim[j] >= 0 ? +1 : -1;
                     double sgnl = llim[j] >= 0 ? +1 : -1;
-                    var ulim1 = ulim[j] * (1 - sgnu * MP_MACHEP0) - (ulim[j] == 0 ? MP_MACHEP0 : 0);
-                    var llim1 = llim[j] * (1 + sgnl * MP_MACHEP0) + (llim[j] == 0 ? MP_MACHEP0 : 0);
+
+                    // For bounds at exactly 0 use MP_DWARF instead of MP_MACHEP0 as absolute margin,
+                    // otherwise every value <= 2.2e-16 is snapped to 0 
+                    var ulim1 = ulim[j] * (1 - sgnu * MP_MACHEP0) - (ulim[j] == 0 ? MP_DWARF : 0);
+                    var llim1 = llim[j] * (1 + sgnl * MP_MACHEP0) + (llim[j] == 0 ? MP_DWARF : 0);
 
                     if (qulim[j] && wa2[j] >= ulim1)
                     {
