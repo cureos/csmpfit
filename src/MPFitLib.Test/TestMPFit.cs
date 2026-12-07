@@ -19,8 +19,9 @@
    added changes from cmpfit version 1.4 (file version not provided)
 */
 
-using System;
 using NUnit.Framework;
+using System;
+using System.Collections.Generic;
 
 namespace MPFitLib.Test
 {
@@ -393,6 +394,51 @@ namespace MPFitLib.Test
                         i, x[i], result?.xerror[i]);
                 }
             }
+        }
+
+        /* Regression test for the limit snapping in Solve (MPFit.cs lines 838/839):
+   With a limit of exactly 0, the absolute snapping threshold must be MP_DWARF.
+   With MP_MACHEP0 (~2.2e-16), a parameter in the order of 1e-17 was
+   wrongly forced onto the limit 0. */
+        [Test]
+        public void TestTinyParameterNearZeroLimitIsNotSnapped()
+        {
+            const double pTrue = 5e-17;
+            double[] x = [1.0, 2.0, 3.0, 4.0, 5.0];
+            var y = new double[x.Length];
+            var ey = new double[x.Length];
+            for (var i = 0; i < x.Length; i++)
+            {
+                y[i] = pTrue * x[i];
+                ey[i] = 1e-18; /* Errors on the scale of the data */
+            }
+
+            double[] p = [1e-15]; /* Start value clearly above the old snapping threshold */
+            double[] pactual = [pTrue];
+
+            mp_par[] pars =
+            [
+                new() { limited = [1, 0], limits = [0.0, 0.0] } /* Lower limit exactly 0 */
+            ];
+
+            var result = new mp_result(1);
+
+            var status = MPFit.Solve(
+                (double[] a, double[] fvec, IList<double>[]? dvec, object? prv) =>
+                {
+                    for (var i = 0; i < x.Length; i++)
+                    {
+                        fvec[i] = (y[i] - a[0] * x[i]) / ey[i];
+                    }
+                    return 0;
+                },
+                x.Length, 1, p, pars, null, null, result);
+
+            PrintResult(p, pactual, result);
+
+            Assert.That(status, Is.GreaterThan(0), "Fit did not finish successfully");
+            Assert.That(p[0], Is.Not.EqualTo(0.0), "Parameter was wrongly snapped onto the limit 0");
+            Assert.That(p[0], Is.EqualTo(pTrue).Within(1e-6).Percent);
         }
     }
 
